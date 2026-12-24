@@ -3,9 +3,13 @@ name = "fastapi-enterprise-boilerplate"
 version = "0.1.0"
 requires-python = ">=3.12"
 dependencies = [
+    "alembic",
     "asyncpg",
     "fastapi",
+    "pydantic[email]",
     "pydantic-settings",
+    "pyjwt[crypto]",
     "sqlalchemy[asyncio]>=2.0",
     "uvicorn[standard]",
+    "workos>=11.1",
 ]

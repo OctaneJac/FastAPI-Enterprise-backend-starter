@@ -8,7 +8,6 @@ class Settings(BaseSettings):
     # App settings
     APP_NAME: str = "FastAPI Template"
     # LOG_LEVEL: str = field(..., env= 'LOG_LEVEL')
-    API_VER: str = Field(..., env= 'API_VER')
 
     # Auth settings
     WORKOS_CLIENT_ID: str = Field(..., env= 'WORKOS_CLIENT_ID')

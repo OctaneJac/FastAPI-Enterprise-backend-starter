@@ -2,6 +2,7 @@ from fastapi import FastAPI, Depends
 from sqlalchemy import text 
 
 from app.core.database import SessionDep, engine
+from app.modules.identity import module as identity
 
 async def database():
     # Before yield: runs once at startup
@@ -13,6 +14,7 @@ async def database():
 
 
 app = FastAPI(dependencies=[Depends(database, scope="lifespan")])
+identity.register(app)
 
 @app.get("/health")
 async def health():
