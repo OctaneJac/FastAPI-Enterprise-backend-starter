@@ -1,0 +1,31 @@
+# Postgres only. Run from the project root:
+#   docker compose --env-file .env -f deployment/compose.db.yaml up -d --wait
+name: fastapi-enterprise-boilerplate
+
+services:
+  postgres:
+    image: postgres:${POSTGRES_VERSION:-18-alpine}
+    restart: unless-stopped
+    environment:
+      # Only applied when the data volume is first initialised.
+      POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:?set POSTGRES_DB in .env}
+    ports:
+      # Published on localhost only.
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      # Named volume by default; set POSTGRES_DATA to a path (e.g. ../pgdata) for a bind mount.
+      # Relative paths resolve from deployment/.
+      # Postgres 18+ expects the mount here; 17 and older use /var/lib/postgresql/data.
+      - ${POSTGRES_DATA:-postgres_data}:/var/lib/postgresql
+    healthcheck:
+      # $$ defers expansion to the container.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+
+volumes:
+  postgres_data:

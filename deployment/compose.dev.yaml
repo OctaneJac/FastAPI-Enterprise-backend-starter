@@ -1,0 +1,32 @@
+# Full dev stack: the API with live reload, plus everything in compose.db.yaml.
+# Run from the project root:
+#   docker compose --env-file .env -f deployment/compose.dev.yaml up --build
+name: fastapi-enterprise-boilerplate
+
+include:
+  - compose.db.yaml
+
+services:
+  app:
+    build:
+      context: ..
+      dockerfile: deployment/dev.Dockerfile
+    env_file: ../.env
+    environment:
+      # .env points at localhost for running the app on the host. Inside the
+      # compose network, Postgres is reached by service name on its own port.
+      POSTGRES_SERVER: postgres
+      POSTGRES_PORT: "5432"
+    ports:
+      - "127.0.0.1:${APP_PORT:-8000}:8000"
+    volumes:
+      - ../app:/code/app
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 10s

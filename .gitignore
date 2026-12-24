@@ -1,0 +1,39 @@
+# Environment variables, cache, and other files
+.env
+.venv
+__pycache__
+.pytest_cache
+.ruff_cache
+.vscode
+.idea
+.DS_Store
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+.env.development
+.env.test
+.env.production
+.env.local
+
+# IDE ignores
+.cursorrules
+.cursorignore
+.cursorignore.local
+.cursorignore.development
+.cursorignore.test
+.cursorignore.production
+.cursorignore.local
+.cursorignore.development.local
+.cursorignore.test.local
+.cursorignore.production.local
+
+# Python ignores
+*.pyc
+*.pyo
+*.pyd
+*.pyw
+*.pyz
+*.pywz
+*.pyzw
+*.pyzwz

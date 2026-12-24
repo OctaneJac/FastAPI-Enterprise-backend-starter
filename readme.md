@@ -56,3 +56,6 @@ For this project, I would establish five architectural requirements:
 Notable patterns to keep
 
 modular monolith, hexagonal (clear dependencies and replacable ports), unit of work, repistory pattern, transactional outbox, RBAC, multi tenant, idempotency, rate limiting, 
+
+
+deleted obserabiltiy kafka redis logging.py
