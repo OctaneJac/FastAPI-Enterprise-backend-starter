@@ -26,7 +26,8 @@ class IdentityProviderError(AppError):
 
 class UserNotSavedError(AppError):
     """The user could not be written to the database."""
-
+    
+    status_code = status.HTTP_503_SERVICE_UNAVAILABLE
     message = "The user could not be saved"
 
 
@@ -35,6 +36,13 @@ class InvalidCredentialsError(AppError):
 
     status_code = status.HTTP_401_UNAUTHORIZED
     message = "Invalid email or password"
+
+
+class InvalidCodeError(AppError):
+    """Wrong or expired email verification code."""
+
+    status_code = status.HTTP_400_BAD_REQUEST
+    message = "Invalid or expired code"
 
 
 class EmailNotVerifiedError(AppError):

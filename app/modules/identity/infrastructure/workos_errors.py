@@ -10,15 +10,20 @@ from workos._errors import (
     AuthenticationFlowError,
     EmailVerificationRequiredError,
     WorkOSError,
+    BadRequestError,
+    ConflictError,
+    UnprocessableEntityError,
 )
 
 from app.modules.identity.domain.exceptions import (
     EmailNotVerifiedError,
     IdentityProviderError,
+    InvalidCodeError,
     InvalidCredentialsError,
     InvalidSessionError,
     LoginNotAllowedError,
     UserAlreadyExistsError,
+    InvalidUserError,
 )
 
 logger = logging.getLogger(__name__)
@@ -27,6 +32,7 @@ logger = logging.getLogger(__name__)
 EMAIL_TAKEN = "email_not_available"
 WRONG_CREDENTIALS = "invalid_credentials"
 SESSION_ENDED = "invalid_grant"
+BAD_CLIENT = "invalid_client"
 PROVIDER_UNAVAILABLE = "Identity provider is unavailable"
 
 
@@ -83,3 +89,28 @@ class WorkOS_Errors:
 
         except jwt.PyJWTError as error:
             raise InvalidSessionError("Invalid or expired token") from error
+
+    @staticmethod
+    @contextmanager
+    def signup() -> Iterator[None]:
+        """handle(), plus: a rejected create_user call is the caller's bad data."""
+        with WorkOS_Errors.handle():
+            try:
+                yield
+            except (BadRequestError, ConflictError, UnprocessableEntityError) as error:
+                codes = _error_codes(error)
+                if EMAIL_TAKEN in codes:
+                    raise  # handle() turns this into a 409
+                raise InvalidUserError(", ".join(sorted(codes)) or "Invalid user data") from error
+
+    @staticmethod
+    @contextmanager
+    def verify_email() -> Iterator[None]:
+        """handle(), plus: a rejected code or pending token is the caller's to fix."""
+        with WorkOS_Errors.handle():
+            try:
+                yield
+            except (BadRequestError, UnprocessableEntityError) as error:
+                if BAD_CLIENT in _error_codes(error):
+                    raise  # our own credentials are wrong, not the code
+                raise InvalidCodeError("Invalid or expired code, log in again to get a new one") from error

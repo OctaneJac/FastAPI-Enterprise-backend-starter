@@ -18,5 +18,4 @@ async def get_current_user(
 
     return await token_service.verify_access_token(credentials.credentials)
 
-
 CurrentUserDep = Annotated[UserPrincipal, Depends(get_current_user)]
