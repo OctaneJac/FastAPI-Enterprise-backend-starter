@@ -1,8 +1,6 @@
 """Public entry point of the identity module."""
 
 from fastapi import FastAPI
-
-from app.core.settings import get_settings
 from app.modules.identity.api.routes import router
 
 

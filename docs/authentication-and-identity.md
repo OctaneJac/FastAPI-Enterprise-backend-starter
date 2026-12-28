@@ -166,6 +166,8 @@ In the WorkOS dashboard, check that the password reset email is turned on under 
 
 The email comes from access@workos-mail.com by default. WorkOS does not guarantee delivery from that shared domain, so set up your own email domain or provider before going to production.
 
+A redirect URI is a required, allowlisted callback URL that indicates the location to return a user after the authentication process is complete. Set it in the WorkOS dashboard.
+
 If we later want our own reset page, we point that setting at the frontend and add a route that calls POST /user_management/password_reset/confirm with the token and new password.
 
 ## Refresh

@@ -25,6 +25,7 @@ class SessionService:
         with WorkOS_Errors.handle(), suppress(NotFoundError):
             await self._client.user_management.revoke_session(session_id = session_id)
 
+    """revoke a session, this function doesn't have a route yet"""
     async def revoke_session(self, session_id: str) -> None:
         with WorkOS_Errors.handle():
             await self._client.user_management.revoke_session(session_id = session_id)

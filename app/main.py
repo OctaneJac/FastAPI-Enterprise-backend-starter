@@ -2,8 +2,10 @@ from fastapi import FastAPI, Depends
 from sqlalchemy import text 
 
 from app.core.database import engine
+from app.core.settings import get_settings
 from app.modules.identity import module as identity
 from app.shared.exceptions import ExceptionService
+from fastapi.middleware.cors import CORSMiddleware
 
 async def database():
     # Before yield: runs once at startup
@@ -15,6 +17,15 @@ async def database():
 
 
 app = FastAPI(dependencies=[Depends(database, scope="lifespan")])
+
+# Origins
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=get_settings().CORS_ALLOW_ORIGINS,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 # Routers
 identity.register(app)
