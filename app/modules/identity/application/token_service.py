@@ -6,11 +6,9 @@ import asyncio, jwt
 
 from app.core.principal import UserPrincipal
 from app.core.settings import get_settings
-from app.modules.identity.domain.exceptions import (
-    IdentityProviderError,
-    InvalidSessionError,
-)
+from app.modules.identity.domain.exceptions import InvalidSessionError
 from app.modules.identity.infrastructure.workos_client import jwks_url
+from app.modules.identity.infrastructure.workos_errors import WorkOS_Errors
 
 class TokenService:
 
@@ -23,7 +21,7 @@ class TokenService:
         self._jwks_client = jwt.PyJWKClient(jwks_url, lifespan=3600)
 
     async def verify_access_token(self, token: str) -> UserPrincipal:
-        try:
+        with WorkOS_Errors.handle():
             #Downloading public keys is a blocking event, so move it off the event loop
             key = await asyncio.to_thread(
                 self._jwks_client.get_signing_key_from_jwt, token
@@ -35,11 +33,7 @@ class TokenService:
                 issuer=self._issuer,
                 options={"require": ["exp", "iss", "sub", "sid", "client_id"]},
             )
-        except jwt.PyJWKClientConnectionError as error:
-            raise IdentityProviderError("Identity provider is unavailable") from error
-        except jwt.PyJWTError as error:
-            raise InvalidSessionError("Invalid or expired token") from error    
-        
+
         if claims["client_id"] != self._client_id:
             raise InvalidSessionError("Invalid or expired token")
         

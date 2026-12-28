@@ -1,33 +1,59 @@
-class UserAlreadyExistsError(Exception):
+from fastapi import status
+
+from app.shared.exceptions import AppError
+
+
+class UserAlreadyExistsError(AppError):
     """A user with this email already exists."""
 
-class InvalidUserError(Exception):
+    status_code = status.HTTP_409_CONFLICT
+    message = "A user with this email already exists"
+
+
+class InvalidUserError(AppError):
     """WorkOS rejected the user data."""
 
+    status_code = status.HTTP_422_UNPROCESSABLE_CONTENT
+    message = "Invalid user data"
 
-class IdentityProviderError(Exception):
+
+class IdentityProviderError(AppError):
     """WorkOS is unreachable or failed."""
 
+    status_code = status.HTTP_503_SERVICE_UNAVAILABLE
+    message = "Identity provider is unavailable"
 
-class UserNotSavedError(Exception):
+
+class UserNotSavedError(AppError):
     """The user could not be written to the database."""
 
+    message = "The user could not be saved"
 
-class InvalidCredentialsError(Exception):
+
+class InvalidCredentialsError(AppError):
     """Wrong email or password."""
 
+    status_code = status.HTTP_401_UNAUTHORIZED
+    message = "Invalid email or password"
 
-class EmailNotVerifiedError(Exception):
+
+class EmailNotVerifiedError(AppError):
     """The email must be verified before logging in."""
 
-    def __init__(self, message: str, pending_authentication_token: str | None) -> None:
-        super().__init__(message)
-        self.pending_authentication_token = pending_authentication_token
+    status_code = status.HTTP_403_FORBIDDEN
+    message = "Verify your email to log in"
 
 
-class LoginNotAllowedError(Exception):
+class LoginNotAllowedError(AppError):
     """WorkOS needs a step this app does not support yet, such as MFA or SSO."""
 
+    status_code = status.HTTP_403_FORBIDDEN
+    message = "This account needs another way to log in"
 
-class InvalidSessionError(Exception):
+
+class InvalidSessionError(AppError):
     """The access token is missing, invalid, expired or belongs to no user."""
+
+    status_code = status.HTTP_401_UNAUTHORIZED
+    message = "Not authenticated"
+    headers = {"WWW-Authenticate": "Bearer"}
