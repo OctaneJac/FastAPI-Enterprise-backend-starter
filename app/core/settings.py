@@ -12,6 +12,7 @@ class Settings(BaseSettings):
     # Auth settings
     WORKOS_CLIENT_ID: str = Field(..., env= 'WORKOS_CLIENT_ID')
     WORKOS_API_KEY: str = Field(..., env= 'WORKOS_API_KEY')
+    WORKOS_ISSUER: str | None = None
 
     # Required settings
     POSTGRES_SERVER: str = Field(..., env= 'POSTGRES_SERVER')

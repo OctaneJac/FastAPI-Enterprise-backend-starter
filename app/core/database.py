@@ -38,11 +38,10 @@ engine = create_async_engine(
     },
 )
 
-async_session = async_sessionmaker(engine, expire_on_commit=False)
-
 class Base(DeclarativeBase):
     """Parent of every ORM model; Base.metadata lists their tables."""
-
+    
+async_session = async_sessionmaker(engine, expire_on_commit=False)
 
 async def get_session() -> AsyncIterator[AsyncSession]:
     """Yield one session per request.
@@ -51,6 +50,5 @@ async def get_session() -> AsyncIterator[AsyncSession]:
     """
     async with async_session() as session:
         yield session
-
 
 SessionDep = Annotated[AsyncSession, Depends(get_session)]

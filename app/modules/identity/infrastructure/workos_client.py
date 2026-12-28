@@ -12,5 +12,4 @@ async_client = AsyncWorkOSClient(
     client_id=settings.WORKOS_CLIENT_ID,
 )
 
-# Public keys for verifying access tokens. Downloaded on first use, then cached.
-jwks_client = PyJWKClient(async_client.user_management.get_jwks_url())
+jwks_url = async_client.user_management.get_jwks_url()

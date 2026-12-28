@@ -59,3 +59,9 @@ modular monolith, hexagonal (clear dependencies and replacable ports), unit of w
 
 
 deleted obserabiltiy kafka redis logging.py
+
+
+Identity holds users, session, login signup etc and all flows
+authorization holds role based access control and permissions
+access control holds scope based controls and permissions
+

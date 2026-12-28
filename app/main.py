@@ -1,8 +1,9 @@
 from fastapi import FastAPI, Depends
 from sqlalchemy import text 
 
-from app.core.database import SessionDep, engine
+from app.core.database import engine
 from app.modules.identity import module as identity
+from app.shared.exceptions import ExceptionService
 
 async def database():
     # Before yield: runs once at startup
@@ -14,8 +15,14 @@ async def database():
 
 
 app = FastAPI(dependencies=[Depends(database, scope="lifespan")])
+
+# Routers
 identity.register(app)
 
+# Utilities
+ExceptionService.register(app)
+
+# Health Routes
 @app.get("/health")
 async def health():
     return {"status": "ok"}

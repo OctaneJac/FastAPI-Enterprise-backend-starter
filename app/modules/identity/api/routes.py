@@ -1,92 +1,53 @@
-from fastapi import APIRouter, HTTPException, Request, Response, status
+from typing import Annotated
 
-from app.modules.identity.api.dependencies import (
-    AuthenticationServiceDep,
-    CurrentUserDep,
-    SessionServiceDep,
-    unauthorized,
-)
-from app.modules.identity.api.schemas import (
-    LoginRequest,
-    LoginResponse,
-    SessionUser,
-    SignupRequest,
-    UserResponse,
-)
+from fastapi import APIRouter, Cookie, Response, status
+
+from app.modules.identity.api.dependencies import CurrentUserDep
+from app.modules.identity.application.session_service import SessionService
 from app.modules.identity.domain.exceptions import (
-    EmailNotVerifiedError,
     IdentityProviderError,
-    InvalidCredentialsError,
     InvalidSessionError,
-    InvalidUserError,
-    LoginNotAllowedError,
-    UserAlreadyExistsError,
-    UserNotSavedError,
 )
+from app.modules.identity.infrastructure.workos_client import async_client
+from app.shared.responses import ResponseService
 
 router = APIRouter(prefix="/auth", tags=["auth"])
+session_service = SessionService(async_client)
 
+COOKIE_NAME = "refresh_token"
+# The path means the browser only sends this cookie to the auth routes.
+COOKIE_OPTIONS = {"path": "/api/auth", "httponly": True, "secure": True, "samesite": "lax"}
 
-@router.post("/signup", response_model=UserResponse, status_code=status.HTTP_201_CREATED)
-async def signup(body: SignupRequest, service: AuthenticationServiceDep):
+def set_refresh_cookie(response: Response, token: str) -> None:
+    response.set_cookie(COOKIE_NAME, token, max_age=60 * 60 * 24 * 30, **COOKIE_OPTIONS)
+
+@router.post("/refresh")
+async def refresh(refresh_token: Annotated[str | None, Cookie()] = None):
+    if refresh_token is None:
+        return ResponseService.unauthorized()
     try:
-        return await service.signup(
-            email=body.email,
-            password=body.password.get_secret_value(),
-            first_name=body.first_name,
-            last_name=body.last_name,
-        )
-    except UserAlreadyExistsError as error:
-        raise HTTPException(status.HTTP_409_CONFLICT, str(error)) from error
-    except InvalidUserError as error:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(error)) from error
-    except (IdentityProviderError, UserNotSavedError) as error:
-        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(error)) from error
-
-
-@router.post("/login", response_model=LoginResponse)
-async def login(
-    body: LoginRequest,
-    request: Request,
-    response: Response,
-    service: AuthenticationServiceDep,
-):
-    try:
-        session = await service.login(
-            email=body.email,
-            password=body.password.get_secret_value(),
-            ip_address=request.client.host if request.client else None,
-            user_agent=request.headers.get("user-agent"),
-        )
-    except InvalidCredentialsError as error:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, str(error)) from error
-    except EmailNotVerifiedError as error:
-        detail = {
-            "message": str(error),
-            "pending_authentication_token": error.pending_authentication_token,
-        }
-        raise HTTPException(status.HTTP_403_FORBIDDEN, detail) from error
-    except LoginNotAllowedError as error:
-        raise HTTPException(status.HTTP_403_FORBIDDEN, str(error)) from error
-    except IdentityProviderError as error:
-        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(error)) from error
-    response.headers["Cache-Control"] = "no-store"  # the body holds tokens
-    return session
-
-
-@router.get("/me", response_model=SessionUser)
-async def me(current_user: CurrentUserDep, service: SessionServiceDep):
-    try:
-        return await service.get_user(current_user)
+        session = await session_service.refresh(refresh_token)
     except InvalidSessionError as error:
-        raise unauthorized(str(error)) from error
+        response = ResponseService.unauthorized(str(error))
+        response.delete_cookie(COOKIE_NAME, **COOKIE_OPTIONS)
+        return response
     except IdentityProviderError as error:
-        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(error)) from error
+        return ResponseService.error(str(error), status.HTTP_503_SERVICE_UNAVAILABLE)
 
+    response = ResponseService.success(data={"access_token": session.access_token})
+    set_refresh_cookie(response, session.refresh_token)
+    response.headers["Cache-Control"] = "no-store"
+    return response
 
-@router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
-async def logout(current_user: CurrentUserDep, service: SessionServiceDep) -> None:
+@router.post("/logout")
+async def logout(current_user: CurrentUserDep):
     try:
-        await service.logout(current_user)
+        await session_service.logout(current_user.session_id)
     except IdentityProviderError as error:
-        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(error)) from error
+        # Keep the cookie so the user can try again.
+        return ResponseService.error(str(error), status.HTTP_503_SERVICE_UNAVAILABLE)
+
+    response = ResponseService.no_content()
+    response.delete_cookie(COOKIE_NAME, **COOKIE_OPTIONS)
+    return response
+        

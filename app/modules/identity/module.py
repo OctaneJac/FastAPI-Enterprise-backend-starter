@@ -7,4 +7,4 @@ from app.modules.identity.api.routes import router
 
 
 def register(app: FastAPI) -> None:
-    app.include_router(router, prefix=f"api/")
+    app.include_router(router, prefix=f"/api")

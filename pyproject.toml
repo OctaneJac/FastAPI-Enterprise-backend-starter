@@ -12,4 +12,5 @@ dependencies = [
     "sqlalchemy[asyncio]>=2.0",
     "uvicorn[standard]",
     "workos>=11.1",
+    "httpx",
 ]

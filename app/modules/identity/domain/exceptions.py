@@ -1,7 +1,6 @@
 class UserAlreadyExistsError(Exception):
     """A user with this email already exists."""
 
-
 class InvalidUserError(Exception):
     """WorkOS rejected the user data."""
 
