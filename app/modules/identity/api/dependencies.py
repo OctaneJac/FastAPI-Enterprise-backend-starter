@@ -10,6 +10,8 @@ from app.modules.identity.domain.exceptions import InvalidSessionError
 bearer = HTTPBearer(auto_error = False)
 token_service = TokenService() # one instance, so the key cache is shared
 
+
+"""Verify user dependency to be used across the app"""
 async def get_current_user(
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)]
 ) -> UserPrincipal:

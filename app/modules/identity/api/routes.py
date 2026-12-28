@@ -8,7 +8,7 @@ from app.modules.identity.application.session_service import SessionService
 from app.modules.identity.domain.exceptions import InvalidSessionError
 from app.modules.identity.infrastructure.workos_client import async_client
 from app.shared.responses import ResponseService
-from app.modules.identity.api.schemas import LoginRequest, SignupRequest, VerifyEmailRequest
+from app.modules.identity.api.schemas import LoginRequest, SignupRequest, VerifyEmailRequest, ForgotPasswordRequest
 from workos.user_management import AuthenticateResponse
 from app.core.database import SessionDep
 
@@ -49,6 +49,12 @@ async def verify_email(body: VerifyEmailRequest, request: Request):
         user_agent=request.headers.get("user-agent"),
     )
     return session_response(session)
+
+@router.post("/forgot-password")
+async def forgot_password(body: ForgotPasswordRequest):
+    await authentication_service.forgot_password(body.email)
+    # The same answer whether or not the account exists.
+    return ResponseService.success(message="If that account exists, we've sent a link")
 
 @router.post("/refresh")
 async def refresh(refresh_token: Annotated[str | None, Cookie()] = None):
@@ -93,5 +99,3 @@ async def signup(body: SignupRequest, session: SessionDep):
         },
         status_code=status.HTTP_201_CREATED,
     )
-
-        

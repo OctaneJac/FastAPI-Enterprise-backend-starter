@@ -59,6 +59,13 @@ class LoginNotAllowedError(AppError):
     message = "This account needs another way to log in"
 
 
+class TooManyRequestsError(AppError):
+    """WorkOS rate limited us."""
+
+    status_code = status.HTTP_429_TOO_MANY_REQUESTS
+    message = "Too many requests, try again in a minute"
+
+
 class InvalidSessionError(AppError):
     """The access token is missing, invalid, expired or belongs to no user."""
 

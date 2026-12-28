@@ -102,3 +102,11 @@ class AuthenticationService:
         except AppError:
             logger.error("Orphaned WorkOS user %s: delete it manually", user_id)
 
+    async def forgot_password(self, email: str) -> None:
+        """WorkOS emails a reset link. An unknown email looks like success."""
+        with WorkOS_Errors.handle(), suppress(NotFoundError):
+            await self._client.user_management.reset_password(
+                email=email.strip().lower(),
+                # Fail at once: the SDK would otherwise wait and retry a rate limit.
+                request_options={"max_retries": 0},
+            )

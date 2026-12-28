@@ -13,3 +13,6 @@ class SignupRequest(BaseModel):
 class VerifyEmailRequest(BaseModel):
     pending_authentication_token: str = Field(min_length=1)
     code: str = Field(min_length=1)
+
+class ForgotPasswordRequest(BaseModel):
+    email: EmailStr

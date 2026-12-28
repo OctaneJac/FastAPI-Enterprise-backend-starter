@@ -4,6 +4,8 @@ Inspect, list and revoke sessions
 
 from contextlib import suppress
 
+from sqlalchemy.orm import session
+
 from workos import AsyncWorkOSClient
 from workos._errors import NotFoundError
 from workos.user_management import AuthenticateResponse
@@ -21,4 +23,8 @@ class SessionService:
     async def logout(self, session_id: str) -> None:
         # A session that is already gone counts as logged out.
         with WorkOS_Errors.handle(), suppress(NotFoundError):
+            await self._client.user_management.revoke_session(session_id = session_id)
+
+    async def revoke_session(self, session_id: str) -> None:
+        with WorkOS_Errors.handle():
             await self._client.user_management.revoke_session(session_id = session_id)

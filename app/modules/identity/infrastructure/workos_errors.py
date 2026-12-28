@@ -9,6 +9,7 @@ from workos._errors import (
     APIError,
     AuthenticationFlowError,
     EmailVerificationRequiredError,
+    RateLimitExceededError,
     WorkOSError,
     BadRequestError,
     ConflictError,
@@ -24,6 +25,7 @@ from app.modules.identity.domain.exceptions import (
     LoginNotAllowedError,
     UserAlreadyExistsError,
     InvalidUserError,
+    TooManyRequestsError,
 )
 
 logger = logging.getLogger(__name__)
@@ -66,6 +68,9 @@ class WorkOS_Errors:
 
         except AuthenticationFlowError as error:
             raise LoginNotAllowedError("This account needs another way to log in") from error
+
+        except RateLimitExceededError as error:
+            raise TooManyRequestsError("Too many requests, try again in a minute") from error
 
         except APIError as error:
             codes = _error_codes(error)

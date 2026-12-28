@@ -13,8 +13,21 @@ All the auth routes are under /api/auth. The code is in app/modules/identity.
     POST /api/auth/signup        create an account
     POST /api/auth/login         get tokens
     POST /api/auth/verify-email  submit the emailed code
+    POST /api/auth/forgot-password  email a password reset link
     POST /api/auth/refresh       get a new access token
     POST /api/auth/logout        end the session
+
+## What WorkOS does for us
+
+- Stores passwords and checks them. We never keep a password or a hash of one.
+- Applies password rules, including rejecting passwords known to be breached.
+- Creates, emails and checks verification codes.
+- Creates password reset tokens, emails the link and hosts the page where the new password is set.
+- Manages sessions, issues both tokens, and ends all of a user's sessions when their password is reset.
+- Rate limits sensitive actions such as sending emails.
+- Offers MFA, SSO and organizations, which we can add later. We don't support them yet.
+
+The trade-off is that login and signup depend on WorkOS being up.
 
 ## Setting it up
 
@@ -33,7 +46,7 @@ The app also needs Postgres, and checks the connection when it starts. To run th
 
     ./scripts/dev.sh
 
-This does not run migrations. Once Postgres is up, run "alembic upgrade head" from your machine to create the users table, which signup needs.
+The script runs "alembic upgrade head" in the app container before starting, so the users table exists and you don't need Alembic installed on your machine.
 
 ## Signup
 
@@ -46,7 +59,7 @@ We create the user in WorkOS first and then save a copy in our users table. Work
 
 WorkOS API called: POST https://api.workos.com/user_management/users.
 
-On success the answer is 201 with the new user. It does not log them in, so the client calls login next. If the email still needs verifying, that login is what sends the code (see Email verification).
+On success the answer is 201 with the new user. It does not log them in, so the client calls login next. If the email still needs verifying, that login is what sends the code (see Email verification). By default, emails will need verification in WorkOS dashboard and will be sent from WorkOS shared domain on a first login attempt.
 
     {
       "success": true,
@@ -127,6 +140,33 @@ What can go wrong:
 - 503 "Identity provider is unavailable".
 
 The email only goes out if verification email is turned on in the WorkOS dashboard, under Emails, Configuration. That is set per environment. By default it comes from welcome@workos-mail.com. When testing, use a real inbox: WorkOS accepts example.com addresses but silently drops the mail.
+
+## Password reset
+
+    POST /api/auth/forgot-password
+    {"email": "person@example.com"}
+
+This only starts the reset. WorkOS emails a link, the user sets a new password on WorkOS's AuthKit page, and then logs in again through our app. The new password never passes through our API.
+
+WorkOS API called: POST https://api.workos.com/user_management/password_reset.
+
+The answer is always the same, so nobody can use this route to find out who has an account:
+
+    {"success": true, "message": "If that account exists, we've sent a link"}
+
+What can go wrong:
+
+- 429 "Too many requests, try again in a minute". WorkOS allows 3 reset requests per email per minute. We don't retry, so the answer comes back at once.
+- 422 if the email is missing or not valid.
+- 503 "Identity provider is unavailable".
+
+A successful reset ends all of the user's sessions, so their next refresh fails. An access token already issued keeps working until it expires. The reset also marks an unverified email as verified.
+
+In the WorkOS dashboard, check that the password reset email is turned on under Emails, Configuration. The reset page is set under Applications, your application, Redirects. Leave the default to use the AuthKit page.
+
+The email comes from access@workos-mail.com by default. WorkOS does not guarantee delivery from that shared domain, so set up your own email domain or provider before going to production.
+
+If we later want our own reset page, we point that setting at the frontend and add a route that calls POST /user_management/password_reset/confirm with the token and new password.
 
 ## Refresh
 
@@ -214,6 +254,8 @@ Anything unexpected from WorkOS, including a wrong API key, becomes a 503 and is
 
 Signup uses WorkOS_Errors.signup() instead. It does the same, and also treats a rejected request as bad input from the caller.
 
+A rate limit from WorkOS becomes a 429 on every route.
+
 To add a new error, add an exception class with a status code and message, and raise it. If it comes from a WorkOS error code, map that code in workos_errors.py.
 
 ## Where things live
@@ -221,7 +263,7 @@ To add a new error, add an exception class with a status code and message, and r
     api/routes.py                          the auth routes and the cookie
     api/dependencies.py                    CurrentUserDep
     api/schemas.py                         the request bodies
-    application/authentication_service.py  signup, login and email verification
+    application/authentication_service.py  signup, login, email verification, password reset
     application/session_service.py         refresh and logout
     application/token_service.py           access token checks
     infrastructure/workos_client.py        the WorkOS client
@@ -231,6 +273,6 @@ To add a new error, add an exception class with a status code and message, and r
 
 ## Not built yet
 
-Password reset, MFA, SSO, choosing an organization and permission checks.
+MFA, SSO, choosing an organization and permission checks.
 
 Changes made to a user in WorkOS later, such as a new name or a deletion, are not copied to our users table. Only signup writes to it.
