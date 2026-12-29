@@ -239,7 +239,7 @@ WorkOS API called: GET https://api.workos.com/sso/jwks/{client_id}, to download 
 
 current_user is a UserPrincipal (app/core/principal.py), built only from what is inside the token: the WorkOS user ID, session ID, organization ID, roles, permissions and entitlements. The organization ID is empty for a user who is not in one. It has no name or email.
 
-We pass roles and permissions through but nothing checks them yet.
+Routes can require a role or a permission with RequireAnyRole and RequirePermissions from app/modules/authorization. POST /api/orders requires the admin or member role.
 
 ## Errors
 

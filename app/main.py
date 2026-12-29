@@ -30,6 +30,7 @@ app.add_middleware(
 
 # Routers
 identity.register(app)
+orders.register(app)
 
 # Utilities
 ExceptionService.register(app)

@@ -1,4 +1,4 @@
-"""orders, order stats, outbox and inbox
+"""outbox and inbox
 
 Revision ID: 0002
 Revises: 0001
@@ -18,7 +18,6 @@ depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:
-    
     op.create_table(
         "outbox",
         sa.Column("seq", sa.BigInteger(), sa.Identity(), nullable=False),
@@ -51,5 +50,3 @@ def upgrade() -> None:
 def downgrade() -> None:
     op.drop_table("inbox")
     op.drop_table("outbox")
-    op.drop_table("user_order_stats")
-    op.drop_table("orders")

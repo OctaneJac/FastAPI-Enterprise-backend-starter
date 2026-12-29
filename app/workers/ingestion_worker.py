@@ -13,6 +13,7 @@ from app.modules.ingestion.application.event_router import EventRouter
 from app.modules.ingestion.application.process_event import ProcessEvent
 from app.modules.ingestion.domain.event import EventType
 from app.modules.ingestion.infrastructure.kafka_consumer import KafkaEventConsumer
+from app.modules.orders.application.order_placed_handler import OrderPlacedHandler
 
 async def main() -> None:
     settings = get_settings()

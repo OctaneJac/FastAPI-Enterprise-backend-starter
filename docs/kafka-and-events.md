@@ -4,15 +4,19 @@ This document explains how the app uses Kafka, what the outbox and inbox are for
 
 ## The short version
 
-A module that wants something done later writes an event to the outbox table, in the same database transaction as its own change. A separate process, the outbox relay, publishes it to Kafka. Another process, the worker, reads it and runs a handler. The handler uses the inbox table so that receiving an event twice does no harm.
+The API or another module puts an event in Kafka, and a separate process, the worker, reads it and runs a handler. The request that caused the event does not wait for the handler.
+
+There are two ways into Kafka. The orders module publishes directly from the API, and the worker creates the row:
+
+    POST /api/orders  ->  Kafka  ->  worker  ->  orders table
+
+A module that changes the database when the event happens uses the outbox instead. It writes the event in the same transaction as its own change, and the outbox relay publishes it. Its handler uses the inbox table so that receiving an event twice does no harm.
 
     your service  ->  your tables + outbox       (one transaction)
     outbox relay  ->  Kafka
     worker        ->  inbox + handler's tables   (one transaction)
 
-The request that caused the event does not wait for Kafka or for the handler.
-
-No module in the app publishes or handles events yet. The orders example further down shows how one would.
+No module uses the outbox yet.
 
 ## Kafka basics
 
@@ -100,13 +104,26 @@ It reads one message, decodes it and passes it to the handler for its type. The 
 
 A dead-lettered message keeps its key and value, and has an error header saying what went wrong.
 
-## IngestEvent
+## Orders
 
-IngestEvent in the ingestion module publishes straight to Kafka, without the outbox. It is meant for events that have no database change to stay in step with. No route uses it yet.
+    POST /api/orders
+    {"name": "Keyboard", "amount": "49.90"}
+
+The caller needs a valid access token and the admin or member role. WorkOS only puts a role in the token for a user who belongs to an organization, so anyone else gets 403.
+
+The route publishes an order.placed event with IngestEvent and answers 202 with the order_id. The row does not exist yet at that point. If Kafka cannot be reached the answer is 503 and nothing is saved.
+
+The order id is the event id. If the message is delivered again, the handler's insert finds the id and does nothing, so orders does not need the inbox.
+
+Orders has no database change to make in the request, so it does not use the outbox. The relay runs but has nothing to send.
+
+The API now connects to Kafka when it starts, and will not start without it.
 
 ## Where the code is
 
     app/core/kafka.py                   the producer
+    app/modules/orders                  the orders route, table and handler
+    app/modules/ingestion/api           IngestEventDep, for routes that publish
     app/modules/ingestion/domain        Event, EventType and the two interfaces
     app/modules/ingestion/application   IngestEvent, ProcessEvent, EventRouter
     app/modules/ingestion/infrastructure
@@ -123,44 +140,24 @@ The domain folder says what the code needs: something that can publish an event,
 
 ## Adding an event
 
-This example places an order and keeps a running total for each user. The orders module shown here is an illustration.
-
-First add the type to EventType in domain/event.py.
-
-    class EventType(StrEnum):
-        ORDER_PLACED = "order.placed"
-
-Then write the event where you make the change.
-
-    async def place_order(session: AsyncSession, user_id: str, total_cents: int) -> Order:
-        order = Order(user_id=user_id, total_cents=total_cents)
-        session.add(order)
-        await session.flush()  # assigns order.id without committing
-
-        add_to_outbox(
-            session,
-            Event(
-                type=EventType.ORDER_PLACED,
-                payload={"order_id": order.id, "total_cents": total_cents},
-                user_id=user_id,
-                key=user_id,
-            ),
-        )
-        await session.commit()
-        return order
-
-Write a handler. It opens its own transaction and claims the event first.
-
-    class OrderPlacedHandler:
-        async def handle(self, event: Event) -> None:
-            async with async_session() as session, session.begin():
-                if not await claim(session, "order-stats", event.id):
-                    return  # already done
-                # update the totals here, using the same session
-
-Register it in app/workers/ingestion_worker.py.
+Add the type to EventType in app/modules/ingestion/domain/event.py. Write a handler and register it in app/workers/ingestion_worker.py.
 
     EventRouter({EventType.ORDER_PLACED: OrderPlacedHandler()})
+
+To publish from a route with no database change of its own, use IngestEventDep, as the orders route does.
+
+If the request also changes the database, use the outbox, so that both are saved or neither is.
+
+    session.add(row)
+    add_to_outbox(session, Event(type=..., payload=..., user_id=user_id, key=user_id))
+    await session.commit()
+
+A handler that only inserts a row keyed by the event id is already safe to repeat. Any other handler claims the event in its own transaction first.
+
+    async with async_session() as session, session.begin():
+        if not await claim(session, "handler-name", event.id):
+            return  # already done
+        # do the work with the same session
 
 New tables need a migration, and their module must be imported in migrations/env.py. Restart the worker and relay after changing code, as they don't reload.
 
