@@ -5,6 +5,7 @@ name: fastapi-enterprise-boilerplate
 
 include:
   - compose.db.yaml
+  - compose.kafka.yaml
 
 services:
   app:
@@ -17,6 +18,7 @@ services:
       # compose network, Postgres is reached by service name on its own port.
       POSTGRES_SERVER: postgres
       POSTGRES_PORT: "5432"
+      KAFKA_BOOTSTRAP_SERVERS: kafka:19092
     ports:
       - "127.0.0.1:${APP_PORT:-8000}:8000"
     volumes:
@@ -24,9 +26,44 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      kafka-init:
+        condition: service_completed_successfully
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
       interval: 10s
       timeout: 3s
       retries: 5
       start_period: 10s
+
+  # Consumes events. No live reload: restart it after code changes.
+  worker:
+    build:
+      context: ..
+      dockerfile: deployment/dev.Dockerfile
+    command: ["python", "-m", "app.workers.ingestion_worker"]
+    restart: unless-stopped
+    env_file: ../.env
+    environment: &worker_env
+      POSTGRES_SERVER: postgres
+      POSTGRES_PORT: "5432"
+      KAFKA_BOOTSTRAP_SERVERS: kafka:19092
+    volumes:
+      - ../app:/code/app
+    depends_on: &worker_depends_on
+      postgres:
+        condition: service_healthy
+      kafka-init:
+        condition: service_completed_successfully
+
+  # Publishes the outbox to Kafka. Keep it to one copy.
+  outbox-relay:
+    build:
+      context: ..
+      dockerfile: deployment/dev.Dockerfile
+    command: ["python", "-m", "app.workers.outbox_relay"]
+    restart: unless-stopped
+    env_file: ../.env
+    environment: *worker_env
+    volumes:
+      - ../app:/code/app
+    depends_on: *worker_depends_on

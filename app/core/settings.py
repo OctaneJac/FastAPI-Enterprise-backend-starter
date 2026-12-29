@@ -24,6 +24,12 @@ class Settings(BaseSettings):
     # CORS
     CORS_ALLOW_ORIGINS: list[str] = Field(..., env= 'CORS_ALLOW_ORIGINS')
 
+    # KAFKA
+    KAFKA_BOOTSTRAP_SERVERS: str = "localhost:9092"
+    KAFKA_EVENTS_TOPIC: str = "ingestion.events.v1"
+    KAFKA_DLQ_TOPIC: str = "ingestion.events.v1.dlq"
+    KAFKA_CONSUMER_GROUP: str = "ingestion-worker"
+
     model_config = SettingsConfigDict(
         env_file= '.env',
         env_file_encoding= 'utf-8',

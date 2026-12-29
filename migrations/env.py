@@ -11,6 +11,8 @@ from app.core.database import Base, database_url
 
 # Import every model module, or autogenerate won't see its tables.
 from app.modules.identity.infrastructure import user  # noqa: F401
+from app.modules.ingestion.infrastructure import tables as ingestion_tables  # noqa: F401
+from app.modules.orders.infrastructure import tables as orders_tables  # noqa: F401
 
 if context.config.config_file_name is not None:
     fileConfig(context.config.config_file_name)

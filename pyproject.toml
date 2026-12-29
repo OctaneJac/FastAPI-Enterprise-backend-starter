@@ -13,4 +13,5 @@ dependencies = [
     "uvicorn[standard]",
     "workos>=11.1",
     "httpx",
+    "aiokafka>=0.15",
 ]

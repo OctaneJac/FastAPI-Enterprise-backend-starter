@@ -4,6 +4,7 @@ from sqlalchemy import text
 from app.core.database import engine
 from app.core.settings import get_settings
 from app.modules.identity import module as identity
+from app.modules.orders import module as orders
 from app.shared.exceptions import ExceptionService
 from fastapi.middleware.cors import CORSMiddleware
 
